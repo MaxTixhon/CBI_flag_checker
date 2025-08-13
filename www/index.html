@@ -216,13 +216,6 @@
             border-bottom: none;
         }
 
-        .auto-refresh {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin: 20px 0;
-        }
-
         .loading {
             display: inline-block;
             width: 20px;
@@ -257,18 +250,21 @@
             }
         }
 
-        .pwa-install {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            background: #4CAF50;
-            color: white;
-            padding: 15px;
+        .notification-status {
+            padding: 10px;
             border-radius: 10px;
-            cursor: pointer;
-            display: none;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-            z-index: 1000;
+            margin: 10px 0;
+            font-size: 0.9em;
+        }
+
+        .notification-enabled {
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid rgba(76, 175, 80, 0.5);
+        }
+
+        .notification-disabled {
+            background: rgba(244, 67, 54, 0.2);
+            border: 1px solid rgba(244, 67, 54, 0.5);
         }
     </style>
 </head>
@@ -294,8 +290,12 @@
                 <span id="autoRefreshText">⏰ Auto-refresh: OFF</span>
             </button>
             <button class="btn" onclick="toggleNotifications()">
-                <span id="notificationText">🔔 Enable Notifications</span>
+                <span id="notificationText">🔔 Setup Notifications</span>
             </button>
+        </div>
+
+        <div class="notification-status" id="notificationStatus">
+            <p>📱 Checking notification permissions...</p>
         </div>
 
         <div class="notification-settings" id="notificationSettings" style="display: none;">
@@ -327,12 +327,11 @@
         </div>
     </div>
 
-    <div class="pwa-install" id="pwaInstall">
-        <div>📱 Install App</div>
-        <div style="font-size: 0.9em; opacity: 0.8;">Add to home screen</div>
-    </div>
-
     <script>
+        // Check if Capacitor is available, otherwise use fallbacks
+        const LocalNotifications = window.Capacitor?.Plugins?.LocalNotifications || null;
+        const Capacitor = window.Capacitor || { isNativePlatform: () => false };
+
         class CBIFlagMonitor {
             constructor() {
                 this.currentFlag = null;
@@ -343,25 +342,59 @@
             }
 
             async init() {
-                // Request notification permission
-                if ('Notification' in window) {
-                    const permission = await Notification.requestPermission();
-                    this.notificationsEnabled = permission === 'granted';
-                }
-
+                // Check if we're running in a Capacitor app
+                this.isNativeApp = Capacitor.isNativePlatform();
+                
+                // Setup notifications
+                await this.setupNotifications();
+                
                 // Load saved preferences
                 this.loadPreferences();
                 
                 // Initial flag check
                 this.checkFlag();
-                
-                // Setup PWA install prompt
-                this.setupPWAInstall();
 
                 // Show history if available
                 if (this.history.length > 0) {
                     this.updateHistoryDisplay();
                     document.getElementById('historySection').style.display = 'block';
+                }
+            }
+
+            async setupNotifications() {
+                const statusEl = document.getElementById('notificationStatus');
+                
+                if (this.isNativeApp && LocalNotifications) {
+                    try {
+                        // Request permissions for native notifications
+                        const permission = await LocalNotifications.requestPermissions();
+                        
+                        if (permission.display === 'granted') {
+                            this.notificationsEnabled = true;
+                            statusEl.innerHTML = '✅ Native notifications enabled';
+                            statusEl.className = 'notification-status notification-enabled';
+                        } else {
+                            statusEl.innerHTML = '❌ Notification permissions denied. Enable in Android Settings.';
+                            statusEl.className = 'notification-status notification-disabled';
+                        }
+                    } catch (error) {
+                        console.error('Notification setup error:', error);
+                        statusEl.innerHTML = '⚠️ Error setting up notifications';
+                        statusEl.className = 'notification-status notification-disabled';
+                    }
+                } else {
+                    // Fallback for web version
+                    if ('Notification' in window) {
+                        const permission = await Notification.requestPermission();
+                        this.notificationsEnabled = permission === 'granted';
+                        statusEl.innerHTML = this.notificationsEnabled ? 
+                            '✅ Web notifications enabled' : 
+                            '❌ Web notifications disabled';
+                        statusEl.className = `notification-status ${this.notificationsEnabled ? 'notification-enabled' : 'notification-disabled'}`;
+                    } else {
+                        statusEl.innerHTML = '❌ Notifications not supported in this browser';
+                        statusEl.className = 'notification-status notification-disabled';
+                    }
                 }
             }
 
@@ -428,17 +461,18 @@
                     statusDiv.innerHTML = `
                         <p><strong>Status:</strong> Connected to CBI API - Last updated ${new Date().toLocaleTimeString()}</p>
                         <p><strong>Flag Code:</strong> ${flagCode} | <strong>Next check:</strong> ${this.autoRefreshInterval ? '5 minutes' : 'Manual'}</p>
+                        <p><strong>App Type:</strong> ${this.isNativeApp ? 'Native Android' : 'Web App'}</p>
                     `;
                     
                 } catch (error) {
                     console.error('Error checking flag:', error);
                     
                     // Fallback to show error state instead of crashing
-                    this.updateFlagDisplay('unknown', 'Unable to connect to Community Boating API. This might be a CORS issue.');
+                    this.updateFlagDisplay('unknown', 'Unable to connect to Community Boating API. Check your internet connection.');
                     
                     statusDiv.innerHTML = `
                         <p><strong>Error:</strong> ${error.message}</p>
-                        <p><strong>Note:</strong> Try opening in a local server or converting to mobile app to avoid CORS restrictions.</p>
+                        <p><strong>Note:</strong> Check your internet connection and try again.</p>
                     `;
                 } finally {
                     refreshBtn.innerHTML = '🔄 Refresh';
@@ -518,20 +552,47 @@
                 `).join('');
             }
 
-            sendNotification(flag) {
+            async sendNotification(flag) {
                 if (!this.notificationsEnabled) return;
                 
                 const prefs = JSON.parse(localStorage.getItem('cbi-flag-prefs') || '{}');
                 const shouldNotify = prefs[`notify${flag.charAt(0).toUpperCase() + flag.slice(1)}`] !== false;
                 
-                if (shouldNotify && 'Notification' in window && Notification.permission === 'granted') {
-                    const flagEmoji = { green: '🟢', yellow: '🟡', red: '🔴' }[flag] || '🚩';
-                    
-                    new Notification(`CBI Flag Changed to ${flag.toUpperCase()}!`, {
-                        body: `The sailing flag at Community Boating is now ${flag}`,
-                        icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">' + flagEmoji + '</text></svg>',
-                        tag: 'cbi-flag-change'
-                    });
+                if (!shouldNotify) return;
+
+                const flagEmoji = { green: '🟢', yellow: '🟡', red: '🔴' }[flag] || '🚩';
+                const title = `CBI Flag Changed to ${flag.toUpperCase()}!`;
+                const body = `The sailing flag at Community Boating is now ${flag}`;
+
+                if (this.isNativeApp && LocalNotifications) {
+                    // Use native notifications
+                    try {
+                        await LocalNotifications.schedule({
+                            notifications: [
+                                {
+                                    title: title,
+                                    body: body,
+                                    id: Date.now(),
+                                    schedule: { at: new Date(Date.now() + 1000) }, // Show in 1 second
+                                    sound: 'default',
+                                    attachments: null,
+                                    actionTypeId: '',
+                                    extra: { flag: flag }
+                                }
+                            ]
+                        });
+                    } catch (error) {
+                        console.error('Native notification error:', error);
+                    }
+                } else {
+                    // Fallback to web notifications
+                    if ('Notification' in window && Notification.permission === 'granted') {
+                        new Notification(title, {
+                            body: body,
+                            icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">' + flagEmoji + '</text></svg>',
+                            tag: 'cbi-flag-change'
+                        });
+                    }
                 }
             }
 
@@ -574,40 +635,20 @@
                     });
                 }
             }
-
-            setupPWAInstall() {
-                let deferredPrompt;
-                const installButton = document.getElementById('pwaInstall');
-
-                window.addEventListener('beforeinstallprompt', (e) => {
-                    e.preventDefault();
-                    deferredPrompt = e;
-                    installButton.style.display = 'block';
-                });
-
-                installButton.addEventListener('click', async () => {
-                    if (deferredPrompt) {
-                        deferredPrompt.prompt();
-                        const { outcome } = await deferredPrompt.userChoice;
-                        deferredPrompt = null;
-                        installButton.style.display = 'none';
-                    }
-                });
-            }
         }
 
         // Global functions for button clicks
         let monitor;
 
-        function checkFlag() {
+        window.checkFlag = function() {
             monitor.checkFlag();
         }
 
-        function toggleAutoRefresh() {
+        window.toggleAutoRefresh = function() {
             monitor.toggleAutoRefresh();
         }
 
-        function toggleNotifications() {
+        window.toggleNotifications = function() {
             monitor.toggleNotifications();
         }
 
@@ -615,11 +656,6 @@
         window.addEventListener('DOMContentLoaded', () => {
             monitor = new CBIFlagMonitor();
         });
-
-        // Register service worker for PWA functionality
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('data:text/javascript,console.log("SW loaded")');
-        }
     </script>
 </body>
 </html>
