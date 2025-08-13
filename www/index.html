@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CBI Flag Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: white;
+        }
+
+        .container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header {
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .flag-display {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            min-width: 300px;
+            transition: transform 0.3s ease;
+        }
+
+        .flag-display:hover {
+            transform: translateY(-5px);
+        }
+
+        .flag-icon {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3em;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+
+        .flag-green {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .flag-yellow {
+            background: linear-gradient(135deg, #FFC107, #FF8F00);
+            color: white;
+        }
+
+        .flag-red {
+            background: linear-gradient(135deg, #F44336, #c62828);
+            color: white;
+        }
+
+        .flag-unknown {
+            background: linear-gradient(135deg, #9E9E9E, #616161);
+            color: white;
+        }
+
+        .flag-text {
+            font-size: 1.8em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .flag-description {
+            font-size: 1.1em;
+            opacity: 0.8;
+            line-height: 1.4;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn.primary {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+        }
+
+        .btn.danger {
+            background: linear-gradient(135deg, #F44336, #c62828);
+        }
+
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            font-size: 0.9em;
+            max-width: 600px;
+        }
+
+        .notification-settings {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .notification-settings h3 {
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .last-updated {
+            font-size: 0.9em;
+            opacity: 0.7;
+            margin-top: 10px;
+        }
+
+        .history {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            max-width: 500px;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .history h3 {
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .auto-refresh {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .flag-display {
+                padding: 30px 20px;
+                min-width: 280px;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn {
+                width: 200px;
+            }
+        }
+
+        .pwa-install {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #4CAF50;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: none;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚢 CBI Flag Monitor</h1>
+            <p>Real-time sailing conditions at Community Boating</p>
+        </div>
+
+        <div class="flag-display" id="flagDisplay">
+            <div class="flag-icon flag-unknown" id="flagIcon">?</div>
+            <div class="flag-text" id="flagText">Loading...</div>
+            <div class="flag-description" id="flagDescription">Checking current conditions...</div>
+            <div class="last-updated" id="lastUpdated"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn primary" onclick="checkFlag()">
+                <span id="refreshText">🔄 Refresh</span>
+            </button>
+            <button class="btn" onclick="toggleAutoRefresh()">
+                <span id="autoRefreshText">⏰ Auto-refresh: OFF</span>
+            </button>
+            <button class="btn" onclick="toggleNotifications()">
+                <span id="notificationText">🔔 Enable Notifications</span>
+            </button>
+        </div>
+
+        <div class="notification-settings" id="notificationSettings" style="display: none;">
+            <h3>Notification Preferences</h3>
+            <div class="checkbox-group">
+                <div class="checkbox-item">
+                    <input type="checkbox" id="notifyGreen" checked>
+                    <label for="notifyGreen">Notify when flag turns Green</label>
+                </div>
+                <div class="checkbox-item">
+                    <input type="checkbox" id="notifyYellow" checked>
+                    <label for="notifyYellow">Notify when flag turns Yellow</label>
+                </div>
+                <div class="checkbox-item">
+                    <input type="checkbox" id="notifyRed" checked>
+                    <label for="notifyRed">Notify when flag turns Red</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="history" id="historySection" style="display: none;">
+            <h3>Recent Changes</h3>
+            <div id="historyList"></div>
+        </div>
+
+        <div class="status" id="status">
+            <p><strong>Status:</strong> Ready to monitor</p>
+            <p><strong>Next check:</strong> Manual</p>
+        </div>
+    </div>
+
+    <div class="pwa-install" id="pwaInstall">
+        <div>📱 Install App</div>
+        <div style="font-size: 0.9em; opacity: 0.8;">Add to home screen</div>
+    </div>
+
+    <script>
+        class CBIFlagMonitor {
+            constructor() {
+                this.currentFlag = null;
+                this.autoRefreshInterval = null;
+                this.notificationsEnabled = false;
+                this.history = JSON.parse(localStorage.getItem('cbi-flag-history') || '[]');
+                this.init();
+            }
+
+            async init() {
+                // Request notification permission
+                if ('Notification' in window) {
+                    const permission = await Notification.requestPermission();
+                    this.notificationsEnabled = permission === 'granted';
+                }
+
+                // Load saved preferences
+                this.loadPreferences();
+                
+                // Initial flag check
+                this.checkFlag();
+                
+                // Setup PWA install prompt
+                this.setupPWAInstall();
+
+                // Show history if available
+                if (this.history.length > 0) {
+                    this.updateHistoryDisplay();
+                    document.getElementById('historySection').style.display = 'block';
+                }
+            }
+
+            loadPreferences() {
+                const prefs = JSON.parse(localStorage.getItem('cbi-flag-prefs') || '{}');
+                if (prefs.autoRefresh) {
+                    this.startAutoRefresh();
+                }
+                
+                // Load notification preferences
+                document.getElementById('notifyGreen').checked = prefs.notifyGreen !== false;
+                document.getElementById('notifyYellow').checked = prefs.notifyYellow !== false;
+                document.getElementById('notifyRed').checked = prefs.notifyRed !== false;
+            }
+
+            savePreferences() {
+                const prefs = {
+                    autoRefresh: this.autoRefreshInterval !== null,
+                    notifyGreen: document.getElementById('notifyGreen').checked,
+                    notifyYellow: document.getElementById('notifyYellow').checked,
+                    notifyRed: document.getElementById('notifyRed').checked
+                };
+                localStorage.setItem('cbi-flag-prefs', JSON.stringify(prefs));
+            }
+
+            async checkFlag() {
+                const refreshBtn = document.getElementById('refreshText');
+                const statusDiv = document.getElementById('status');
+                
+                refreshBtn.innerHTML = '<span class="loading"></span> Checking...';
+                
+                try {
+                    // Use CORS proxy to bypass browser restrictions
+                    const proxyUrl = 'https://api.allorigins.win/raw?url=';
+                    const apiUrl = 'https://tv.community-boating.org/api/flag-color';
+                    const response = await fetch(proxyUrl + encodeURIComponent(apiUrl));
+                    const data = await response.json();
+                    
+                    // Map API response to our format
+                    const flagCode = data.flagColor;
+                    let flag, description;
+                    
+                    switch(flagCode) {
+                        case 'G':
+                            flag = 'green';
+                            description = 'Light wind, no restrictions. Perfect for beginners!';
+                            break;
+                        case 'Y':
+                            flag = 'yellow';
+                            description = 'Moderate wind. Some restrictions for beginners.';
+                            break;
+                        case 'R':
+                            flag = 'red';
+                            description = 'Strong wind. Advanced sailors only.';
+                            break;
+                        default:
+                            flag = 'unknown';
+                            description = 'Unable to determine current conditions.';
+                    }
+                    
+                    this.updateFlagDisplay(flag, description);
+                    this.checkForFlagChange(flag);
+                    
+                    statusDiv.innerHTML = `
+                        <p><strong>Status:</strong> Connected to CBI API - Last updated ${new Date().toLocaleTimeString()}</p>
+                        <p><strong>Flag Code:</strong> ${flagCode} | <strong>Next check:</strong> ${this.autoRefreshInterval ? '5 minutes' : 'Manual'}</p>
+                    `;
+                    
+                } catch (error) {
+                    console.error('Error checking flag:', error);
+                    
+                    // Fallback to show error state instead of crashing
+                    this.updateFlagDisplay('unknown', 'Unable to connect to Community Boating API. This might be a CORS issue.');
+                    
+                    statusDiv.innerHTML = `
+                        <p><strong>Error:</strong> ${error.message}</p>
+                        <p><strong>Note:</strong> Try opening in a local server or converting to mobile app to avoid CORS restrictions.</p>
+                    `;
+                } finally {
+                    refreshBtn.innerHTML = '🔄 Refresh';
+                }
+            }
+
+            updateFlagDisplay(flag, description) {
+                const flagIcon = document.getElementById('flagIcon');
+                const flagText = document.getElementById('flagText');
+                const flagDesc = document.getElementById('flagDescription');
+                const lastUpdated = document.getElementById('lastUpdated');
+
+                // Remove previous flag classes
+                flagIcon.className = 'flag-icon';
+                
+                let iconText = '';
+                let flagName = '';
+                
+                switch(flag.toLowerCase()) {
+                    case 'green':
+                        flagIcon.classList.add('flag-green');
+                        iconText = '🟢';
+                        flagName = 'GREEN FLAG';
+                        break;
+                    case 'yellow':
+                        flagIcon.classList.add('flag-yellow');
+                        iconText = '🟡';
+                        flagName = 'YELLOW FLAG';
+                        break;
+                    case 'red':
+                        flagIcon.classList.add('flag-red');
+                        iconText = '🔴';
+                        flagName = 'RED FLAG';
+                        break;
+                    default:
+                        flagIcon.classList.add('flag-unknown');
+                        iconText = '?';
+                        flagName = 'UNKNOWN';
+                }
+                
+                flagIcon.textContent = iconText;
+                flagText.textContent = flagName;
+                flagDesc.textContent = description;
+                lastUpdated.textContent = `Last updated: ${new Date().toLocaleString()}`;
+            }
+
+            checkForFlagChange(newFlag) {
+                if (this.currentFlag && this.currentFlag !== newFlag) {
+                    this.addToHistory(this.currentFlag, newFlag);
+                    this.sendNotification(newFlag);
+                }
+                this.currentFlag = newFlag;
+            }
+
+            addToHistory(oldFlag, newFlag) {
+                const historyItem = {
+                    from: oldFlag,
+                    to: newFlag,
+                    timestamp: new Date().toLocaleString()
+                };
+                
+                this.history.unshift(historyItem);
+                this.history = this.history.slice(0, 10); // Keep only last 10 changes
+                
+                localStorage.setItem('cbi-flag-history', JSON.stringify(this.history));
+                this.updateHistoryDisplay();
+                document.getElementById('historySection').style.display = 'block';
+            }
+
+            updateHistoryDisplay() {
+                const historyList = document.getElementById('historyList');
+                historyList.innerHTML = this.history.map(item => `
+                    <div class="history-item">
+                        <span>${item.from.toUpperCase()} → ${item.to.toUpperCase()}</span>
+                        <span>${item.timestamp.split(',')[1]}</span>
+                    </div>
+                `).join('');
+            }
+
+            sendNotification(flag) {
+                if (!this.notificationsEnabled) return;
+                
+                const prefs = JSON.parse(localStorage.getItem('cbi-flag-prefs') || '{}');
+                const shouldNotify = prefs[`notify${flag.charAt(0).toUpperCase() + flag.slice(1)}`] !== false;
+                
+                if (shouldNotify && 'Notification' in window && Notification.permission === 'granted') {
+                    const flagEmoji = { green: '🟢', yellow: '🟡', red: '🔴' }[flag] || '🚩';
+                    
+                    new Notification(`CBI Flag Changed to ${flag.toUpperCase()}!`, {
+                        body: `The sailing flag at Community Boating is now ${flag}`,
+                        icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">' + flagEmoji + '</text></svg>',
+                        tag: 'cbi-flag-change'
+                    });
+                }
+            }
+
+            toggleAutoRefresh() {
+                if (this.autoRefreshInterval) {
+                    this.stopAutoRefresh();
+                } else {
+                    this.startAutoRefresh();
+                }
+                this.savePreferences();
+            }
+
+            startAutoRefresh() {
+                this.autoRefreshInterval = setInterval(() => {
+                    this.checkFlag();
+                }, 5 * 60 * 1000); // Check every 5 minutes
+                
+                document.getElementById('autoRefreshText').textContent = '⏰ Auto-refresh: ON';
+            }
+
+            stopAutoRefresh() {
+                if (this.autoRefreshInterval) {
+                    clearInterval(this.autoRefreshInterval);
+                    this.autoRefreshInterval = null;
+                }
+                document.getElementById('autoRefreshText').textContent = '⏰ Auto-refresh: OFF';
+            }
+
+            toggleNotifications() {
+                const settings = document.getElementById('notificationSettings');
+                const isVisible = settings.style.display !== 'none';
+                settings.style.display = isVisible ? 'none' : 'block';
+                
+                if (!isVisible) {
+                    // Save preferences when showing settings
+                    ['notifyGreen', 'notifyYellow', 'notifyRed'].forEach(id => {
+                        document.getElementById(id).addEventListener('change', () => {
+                            this.savePreferences();
+                        });
+                    });
+                }
+            }
+
+            setupPWAInstall() {
+                let deferredPrompt;
+                const installButton = document.getElementById('pwaInstall');
+
+                window.addEventListener('beforeinstallprompt', (e) => {
+                    e.preventDefault();
+                    deferredPrompt = e;
+                    installButton.style.display = 'block';
+                });
+
+                installButton.addEventListener('click', async () => {
+                    if (deferredPrompt) {
+                        deferredPrompt.prompt();
+                        const { outcome } = await deferredPrompt.userChoice;
+                        deferredPrompt = null;
+                        installButton.style.display = 'none';
+                    }
+                });
+            }
+        }
+
+        // Global functions for button clicks
+        let monitor;
+
+        function checkFlag() {
+            monitor.checkFlag();
+        }
+
+        function toggleAutoRefresh() {
+            monitor.toggleAutoRefresh();
+        }
+
+        function toggleNotifications() {
+            monitor.toggleNotifications();
+        }
+
+        // Initialize app when page loads
+        window.addEventListener('DOMContentLoaded', () => {
+            monitor = new CBIFlagMonitor();
+        });
+
+        // Register service worker for PWA functionality
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('data:text/javascript,console.log("SW loaded")');
+        }
+    </script>
+</body>
+</html>
